@@ -1,23 +1,21 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#1b2a6b">
+<meta name="theme-color" content="#0f1445">
 <title>Press play</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
-<body data-step="cover">
+<body data-step="title">
 <main id="stage">
-  <section id="cover" role="button" tabindex="0" aria-label="Tap to press play">
-    <div class="box">
-      <video id="loop" src="media/cover.mp4?v=1" poster="media/cover.jpg?v=1" muted loop autoplay playsinline preload="auto"></video>
-      <span class="pulse" aria-hidden="true"></span>
-    </div>
+  <section id="title" role="button" tabindex="0" aria-label="Press play">
+    <video id="loop" muted loop autoplay playsinline preload="auto"></video>
+    <p id="prompt"></p>
   </section>
-  <video id="intro" playsinline preload="auto"></video>
-  <video id="film" src="media/film.mp4?v=3" poster="media/film.jpg?v=2" playsinline preload="auto"></video>
+  <video id="film" playsinline preload="auto"></video>
   <section id="turn">
     <div class="phone" aria-hidden="true"></div>
     <h1>Turn your phone sideways</h1>
@@ -28,7 +26,9 @@
     <a id="ics" href="wembley.ics">Save the date</a>
     <button id="again">Watch it again</button>
   </section>
+  <p id="load" aria-live="polite"></p>
 </main>
-<script src="app.js?v=1"></script>
+<script src="lib/mqtt.min.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

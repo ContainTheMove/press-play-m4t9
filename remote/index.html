@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f1445">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TV remote</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="remote.css?v=4">
+</head>
+<body>
+<header><i id="dot"></i><p id="status">Connecting...</p></header>
+<main>
+  <p id="now">&nbsp;</p>
+  <div id="bar"><i id="fill"></i></div>
+  <button id="main" disabled aria-label="Play"><span></span></button>
+  <div class="row"><button data-c="back">&#8722;10 s</button><button data-c="forward">+10 s</button></div>
+  <div class="row"><button data-vol="-10">Quieter</button><output id="vol">100%</output><button data-vol="10">Louder</button></div>
+  <div class="row small"><button data-sure="restart">Restart</button><button data-sure="title">Title screen</button></div>
+</main>
+<script src="../lib/mqtt.min.js"></script>
+<script type="module" src="remote.js?v=4"></script>
+</body>
+</html>
