@@ -1,10 +1,10 @@
-import { openLink } from './link.js?v=8';
+import { openLink } from './link.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const [title, loop, film, prompt, load] = ['title', 'loop', 'film', 'prompt', 'load'].map($);
 const query = new URLSearchParams(location.search);
 const portrait = window.matchMedia('(orientation: portrait)');
-const V = '?v=8';
+const V = '?v=9';
 
 // A laptop on the telly, or a phone in the hand. ?tv=1 and ?tv=0 override the guess.
 const tv = query.has('tv') ? query.get('tv') !== '0' : window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
