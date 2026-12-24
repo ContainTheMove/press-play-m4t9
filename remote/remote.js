@@ -1,4 +1,4 @@
-import { openLink } from '../link.js?v=7';
+import { openLink } from '../link.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 let tv = null;         // the last thing the TV told us
@@ -13,7 +13,7 @@ function draw() {
   const live = on();
   document.body.classList.toggle('on', live);
   $('status').textContent = live
-    ? (tv.armed ? 'Connected to the TV' : 'Connected. Click once on the laptop first, for sound and full screen.')
+    ? (tv.armed ? 'Connected to the TV' : 'Connected. Press F on the laptop first, or click it to start the film.')
     : brokers ? 'Waiting for the TV page to open...' : 'Connecting...';
   $('main').disabled = !live || !tv.armed;
   if (!live) return;

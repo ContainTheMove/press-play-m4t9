@@ -1,10 +1,10 @@
-import { openLink } from './link.js?v=7';
+import { openLink } from './link.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const [title, loop, film, prompt, load] = ['title', 'loop', 'film', 'prompt', 'load'].map($);
 const query = new URLSearchParams(location.search);
 const portrait = window.matchMedia('(orientation: portrait)');
-const V = '?v=7';
+const V = '?v=8';
 
 // A laptop on the telly, or a phone in the hand. ?tv=1 and ?tv=0 override the guess.
 const tv = query.has('tv') ? query.get('tv') !== '0' : window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
@@ -13,7 +13,7 @@ document.body.dataset.mode = tv ? 'tv' : 'phone';
 const at = () => document.body.dataset.step;
 const step = (name) => { document.body.dataset.step = name; report(); };
 let armed = false;      // someone has clicked, so sound and full screen are allowed
-let armedAt = 0;
+let startedAt = 0;      // so the second half of a double click doesn't pause the film
 let loaded = 0;         // how much of the film is on this computer, 0 to 1
 let send = null;
 
@@ -24,7 +24,7 @@ function titleVideo() {
   if (loop.getAttribute('src') !== src) { loop.src = src; loop.play().catch(() => {}); }
 }
 function words() {
-  prompt.textContent = !tv ? 'Tap to press play' : armed ? '\u25B6 Press play' : 'Click once for full screen and sound';
+  prompt.textContent = !tv ? 'Tap to press play' : '\u25B6 Click to play';
 }
 titleVideo();
 words();
@@ -94,17 +94,15 @@ async function preload() {
 
 /* ---------- playing it ---------- */
 
-function arm() {
+function arm() {                // needs a real click or key: browsers allow sound and full screen only then
   armed = true;
-  armedAt = Date.now();
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
-  words();
-  idleOn();
   report();
 }
 
 async function startFilm() {
+  startedAt = Date.now();
   film.muted = false;
   film.currentTime = 0;
   idleOff();
@@ -127,10 +125,11 @@ function toTitle() {
 }
 
 function press() {              // the title screen has been clicked or tapped
-  if (at() !== 'title') return;
+  if (at() !== 'title' || Date.now() - startedAt < 900) return;
   if (tv) {
+    // One click does it all. The film goes first, because asking for full screen uses the click up.
+    startFilm();
     if (!armed) arm();
-    else if (Date.now() - armedAt > 900) startFilm();
     return;
   }
   armed = true;
@@ -144,7 +143,7 @@ function press() {              // the title screen has been clicked or tapped
 const toggle = () => { if (film.paused) film.play().catch(() => step('blocked')); else film.pause(); };
 
 title.addEventListener('click', press);
-film.addEventListener('click', () => { if (at() === 'film') toggle(); });
+film.addEventListener('click', () => { if (at() === 'film' && Date.now() - startedAt > 900) toggle(); });
 film.addEventListener('ended', () => step('end'));
 ['play', 'pause', 'seeked', 'volumechange'].forEach((e) => film.addEventListener(e, () => report()));
 ['upright', 'play', 'again'].forEach((id) => $(id).addEventListener('click', startFilm));
@@ -161,6 +160,7 @@ document.addEventListener('keydown', (e) => {
     if (at() === 'title') press(); else if (at() === 'film') toggle(); else if (at() !== 'turn') startFilm();
   } else if (k === 'r' && at() !== 'title') startFilm();
   else if (k === 't') toTitle();
+  else if (k === 'f' && tv && !armed) { arm(); idleOn(); }      // full screen with the title still up, ready for the phone
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === 'arrowleft' && at() === 'film') film.currentTime -= 10;
   else if (k === 'arrowright' && at() === 'film') film.currentTime += 10;
