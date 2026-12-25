@@ -1,10 +1,10 @@
-import { openLink } from './link.js?v=13';
+import { openLink } from './link.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const [title, loop, film, prompt, load] = ['title', 'loop', 'film', 'prompt', 'load'].map($);
 const query = new URLSearchParams(location.search);
 const portrait = window.matchMedia('(orientation: portrait)');
-const V = '?v=13';
+const V = '?v=14';
 
 // A laptop on the telly, or a phone in the hand. ?tv=1 and ?tv=0 override the guess.
 const tv = query.has('tv') ? query.get('tv') !== '0' : window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
@@ -13,6 +13,8 @@ document.body.dataset.mode = tv ? 'tv' : 'phone';
 const at = () => document.body.dataset.step;
 const step = (name) => { document.body.dataset.step = name; report(); };
 let armed = false;      // someone has clicked, so sound and full screen are allowed
+let unlocked = false;
+let refused = false;    // the browser wants one key press or click before it will play sound
 let startedAt = 0;      // so the second half of a double click doesn't pause the film
 let loaded = 0;         // how much of the film is on this computer, 0 to 1
 let send = null;
@@ -106,6 +108,14 @@ function arm() {                // needs a real click or key: browsers allow sou
   report();
 }
 
+// Safari only lets a film start by itself (from the phone) if that same film was once started by a key or click.
+function unlock() {
+  if (at() !== 'title' || unlocked) return;
+  unlocked = true;
+  film.muted = true;
+  film.play().then(() => { if (at() === 'title' && film.muted) { film.pause(); film.currentTime = 0; } }).catch(() => { unlocked = false; });
+}
+
 async function startFilm() {
   startedAt = Date.now();
   film.muted = false;
@@ -113,9 +123,11 @@ async function startFilm() {
   idleOff();
   try {
     await film.play();
+    refused = false;
     step('film');
     loop.pause();
   } catch {
+    if (tv) { startedAt = 0; refused = true; toTitle(); return; }     // back to the title, never a frozen picture
     step('blocked');
   }
 }
@@ -158,6 +170,7 @@ portrait.addEventListener('change', () => { titleVideo(); if (at() === 'turn' &&
 setInterval(() => { if (at() === 'turn' && window.innerWidth > window.innerHeight) startFilm(); }, 250);
 
 document.addEventListener('keydown', (e) => {
+  if (tv && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey) unlock();
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === ' ' || k === 'enter' || k === 'k') {
@@ -165,7 +178,7 @@ document.addEventListener('keydown', (e) => {
     if (at() === 'title') press(); else if (at() === 'film') toggle(); else if (at() !== 'turn') startFilm();
   } else if (k === 'r' && at() !== 'title') startFilm();
   else if (k === 't') toTitle();
-  else if (k === 'f' && tv && !armed) { arm(); idleOn(); }      // full screen with the title still up, ready for the phone
+  else if (k === 'f' && tv && !armed) { unlock(); arm(); idleOn(); }      // full screen with the title still up, ready for the phone
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === 'arrowleft' && at() === 'film') film.currentTime -= 10;
   else if (k === 'arrowright' && at() === 'film') film.currentTime += 10;
@@ -186,8 +199,11 @@ if (tv) {                       // hide the pointer when it is still
 
 /* ---------- the phone remote ---------- */
 
+const me = Math.random().toString(36).slice(2, 8);     // so the phone can tell two open pages apart
+// Any key press or click on the page is enough for the browser, not only F.
+function ready() { return armed || !!navigator.userActivation?.hasBeenActive || audio?.state === 'running'; }
 function report() {
-  send?.({ s: at(), armed, paused: film.paused, t: Math.round(film.currentTime), d: Math.round(film.duration) || 0, vol: Math.round(film.volume * 100), loaded });
+  send?.({ me, refused, s: at(), armed: ready(), paused: film.paused, t: Math.round(film.currentTime), d: Math.round(film.duration) || 0, vol: Math.round(film.volume * 100), loaded });
 }
 const orders = {
   play() { if (at() === 'film') film.play().catch(() => {}); else startFilm(); },
@@ -203,8 +219,8 @@ const orders = {
 };
 if (tv && window.mqtt) {
   send = openLink('tv', (m) => {
-    // Nothing starts until the laptop has been clicked: before that there is no sound or full screen.
-    if (Object.hasOwn(orders, m.c) && (armed || m.c === 'vol')) orders[m.c](m.v);
+    if (m.to && m.to !== me) return;
+    if (Object.hasOwn(orders, m.c)) orders[m.c](m.v);
     report();
   }, () => report());
   setInterval(() => report(), 1500);

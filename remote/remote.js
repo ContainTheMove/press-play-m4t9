@@ -1,11 +1,22 @@
-import { openLink } from '../link.js?v=13';
+import { openLink } from '../link.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 let tv = null;         // the last thing the TV told us
 let heard = 0;
 let brokers = 0;
 
-const send = openLink('remote', (m) => { tv = m; heard = Date.now(); draw(); }, (n) => { brokers = n; draw(); });
+const pages = new Map();   // every TV page that is open, in case one was left open somewhere else
+const link = openLink('remote', (m) => {
+  const now = Date.now();
+  pages.set(m.me, { m, now });
+  pages.forEach((p, k) => { if (now - p.now > 6000) pages.delete(k); });
+  // Follow the page that is playing, then one that is ready to; otherwise stay with the same one.
+  const score = ({ m: p }) => (p.s === 'film' && !p.paused ? 4 : 0) + (p.armed ? 2 : 0) + (tv && p.me === tv.me ? 1 : 0);
+  tv = [...pages.values()].sort((a, b) => score(b) - score(a))[0].m;
+  heard = now;
+  draw();
+}, (n) => { brokers = n; draw(); });
+const send = (m) => link({ ...m, to: tv?.me });
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const on = () => Date.now() - heard < 6000;
 
@@ -13,9 +24,9 @@ function draw() {
   const live = on();
   document.body.classList.toggle('on', live);
   $('status').textContent = live
-    ? (tv.armed ? 'Connected to the TV' : 'Connected. Press F on the laptop first, or click it to start the film.')
+    ? (tv.refused ? 'The laptop needs one key press first. Press F on it, then play here. Or press its space bar.' : tv.armed ? 'Connected to the TV' : 'Connected. Best to press F on the laptop first, for full screen.')
     : brokers ? 'Waiting for the TV page to open...' : 'Connecting...';
-  $('main').disabled = !live || !tv.armed;
+  $('main').disabled = !live;
   if (!live) return;
   const playing = tv.s === 'film' && !tv.paused;
   $('main').classList.toggle('pause', playing);
