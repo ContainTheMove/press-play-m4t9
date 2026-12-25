@@ -1,10 +1,10 @@
-import { openLink } from './link.js?v=9';
+import { openLink } from './link.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const [title, loop, film, prompt, load] = ['title', 'loop', 'film', 'prompt', 'load'].map($);
 const query = new URLSearchParams(location.search);
 const portrait = window.matchMedia('(orientation: portrait)');
-const V = '?v=9';
+const V = '?v=10';
 
 // A laptop on the telly, or a phone in the hand. ?tv=1 and ?tv=0 override the guess.
 const tv = query.has('tv') ? query.get('tv') !== '0' : window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
@@ -30,24 +30,29 @@ titleVideo();
 words();
 document.addEventListener('touchstart', () => { if (loop.paused && at() === 'title') loop.play().catch(() => {}); }, { passive: true });
 
-/* ---------- idle music, only once a click has allowed sound ---------- */
+/* ---------- hold music: straight away if the browser allows it, otherwise from the first press of F ---------- */
 
 let audio, tune, level;
 const tuneData = tv ? fetch(`media/idle.m4a${V}`).then((r) => r.arrayBuffer()).catch(() => null) : null;
 async function idleOn() {
-  if (!tv || !armed || tune) return;
+  if (!tv || tune) return;
   audio ||= new AudioContext();
-  audio.resume();
+  const awake = audio.resume();
   audio.buffer ||= await tuneData.then((d) => d && audio.decodeAudioData(d)).catch(() => null);
-  if (!audio.buffer || tune || at() !== 'title') return;
+  await Promise.race([awake, new Promise((r) => setTimeout(r, 400))]);     // never settles while sound is blocked
+  if (!audio.buffer || audio.state !== 'running' || tune || at() !== 'title') { hint(); return; }
   tune = audio.createBufferSource();
   tune.buffer = audio.buffer;
   Object.assign(tune, { loop: true, loopStart: 0.5, loopEnd: 20.5 });
   level = audio.createGain();
   level.gain.setValueAtTime(0, audio.currentTime);
-  level.gain.linearRampToValueAtTime(0.5 * film.volume, audio.currentTime + 1.5);
+  level.gain.linearRampToValueAtTime(0.8 * film.volume, audio.currentTime + 1.5);
   tune.connect(level).connect(audio.destination);
   tune.start(0, 0.5);
+  hint();
+}
+function hint() {               // for whoever is setting up; gone once F or a click has been pressed
+  if (loaded === 1 && tv) load.textContent = armed ? '' : tune ? 'Ready. Press F for full screen' : 'Ready. Press F for full screen and hold music';
 }
 function idleOff() {            // like a tape being stopped by hand
   if (!tune) return;
@@ -65,7 +70,7 @@ function idleOff() {            // like a tape being stopped by hand
 
 const filmSrc = `media/${tv ? 'tv' : 'film'}.mp4${V}`;
 film.src = filmSrc;
-if (tv) preload();
+if (tv) { preload(); idleOn(); }
 async function preload() {
   try {
     const r = await fetch(filmSrc);
@@ -84,8 +89,7 @@ async function preload() {
     if (at() === 'title') film.src = url;
     else film.addEventListener('ended', () => { film.src = url; }, { once: true });
     loaded = 1;
-    load.textContent = 'Ready';
-    setTimeout(() => { load.textContent = ''; }, 6000);
+    hint();
   } catch {
     load.textContent = 'Still streaming: check the wifi, then refresh';
   }
@@ -96,6 +100,7 @@ async function preload() {
 
 function arm() {                // needs a real click or key: browsers allow sound and full screen only then
   armed = true;
+  hint();
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   navigator.wakeLock?.request('screen').catch(() => {});
   report();
@@ -193,7 +198,7 @@ const orders = {
   forward() { if (at() === 'film') film.currentTime += 10; },
   vol(v) {
     film.volume = Math.min(1, Math.max(0, v / 100));
-    if (tune) level.gain.setTargetAtTime(0.5 * film.volume, audio.currentTime, 0.05);
+    if (tune) level.gain.setTargetAtTime(0.8 * film.volume, audio.currentTime, 0.05);
   },
 };
 if (tv && window.mqtt) {
