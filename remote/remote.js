@@ -1,4 +1,4 @@
-import { openLink } from '../link.js?v=11';
+import { openLink } from '../link.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 let tv = null;         // the last thing the TV told us
